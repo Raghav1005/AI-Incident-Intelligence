@@ -1,0 +1,68 @@
+{
+  "name": "failurelens",
+  "displayName": "FailureLens",
+  "description": "Evidence-driven failure analysis for Python changes, inside VS Code.",
+  "version": "0.2.0",
+  "publisher": "failurelens-local",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "Testing"
+  ],
+  "activationEvents": [
+    "onView:failurelens.findings",
+    "onCommand:failurelens.analyzeChanges",
+    "onCommand:failurelens.runExperiment",
+    "onCommand:failurelens.reviewResults"
+  ],
+  "main": "./out/src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "failurelens.analyzeChanges",
+        "title": "FailureLens: Analyze Changes"
+      },
+      {
+        "command": "failurelens.runExperiment",
+        "title": "FailureLens: Run Experiment"
+      },
+      {
+        "command": "failurelens.reviewResults",
+        "title": "FailureLens: Review Results"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "failurelens.findings",
+          "name": "FailureLens"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "FailureLens",
+      "properties": {
+        "failurelens.includeUntrackedPythonFiles": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include untracked Python files in the change inventory. Their contents are not executed or transmitted."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test out/test/*.test.js && python -m pytest -q -p no:cacheprovider engine/test_engine.py",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^4.0.0",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,6 @@
+node_modules/
+out/
+*.vsix
+engine/__pycache__/
+engine/.pytest_cache/
+engine/.test-tmp/

@@ -1,0 +1,14 @@
+.vscode/**
+.vscode-test/**
+src/**
+test/**
+out/test/**
+engine/test_engine.py
+engine/__pycache__/**
+engine/.pytest_cache/**
+engine/.test-tmp/**
+tsconfig.json
+**/*.map
+**/*.ts
+node_modules/@types/**
+node_modules/typescript/**
