@@ -2,7 +2,7 @@
   "name": "failurelens",
   "displayName": "FailureLens",
   "description": "Evidence-driven failure analysis for Python changes, inside VS Code.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "failurelens-local",
   "license": "UNLICENSED",
   "engines": {

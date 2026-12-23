@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isPythonPath, safeDiffPath, summarizeDiff } from "../src/analysis";
+import { collectGitPatch, isPythonPath, safeDiffPath, summarizeDiff } from "../src/analysis";
 
 test("summarizes modified files and ignores diff metadata", () => {
   const result = summarizeDiff([
@@ -41,4 +41,26 @@ test("rejects absolute and parent-traversal diff paths", () => {
 test("recognizes Python paths case-insensitively", () => {
   assert.equal(isPythonPath("src/worker.PY"), true);
   assert.equal(isPythonPath("src/worker.ts"), false);
+});
+
+test("uses the path-specific Git diff overload instead of the Change array overload", async () => {
+  const calls: string[][] = [];
+  const patch = "diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-old\n+new";
+  const repository = {
+    diffWith: (...args: string[]) => {
+      calls.push(args);
+      if (args.length === 1) return Promise.resolve([{ uri: "file:///app.py", status: 0 }]);
+      return Promise.resolve(patch);
+    },
+  } as unknown as { diffWith(ref: string, path: string): Promise<string> };
+
+  const result = await collectGitPatch(repository, ["app.py"]);
+  assert.deepEqual(calls, [["HEAD", "app.py"]]);
+  assert.equal(typeof result, "string");
+  assert.deepEqual(summarizeDiff(result).files.map((file) => file.path), ["app.py"]);
+});
+
+test("rejects a non-string result from the path-specific Git diff API with a targeted error", async () => {
+  const repository = { diffWith: async () => [{ uri: "file:///app.py", status: 0 }] } as unknown as { diffWith(ref: string, path: string): Promise<string> };
+  await assert.rejects(collectGitPatch(repository, ["app.py"]), /non-string diff.*path-specific patch/);
 });

@@ -25,5 +25,5 @@ def parse_log(log_line: str) -> dict:
         ),
         "level": data["level"],
         "service": data["service"],
-        "message": data["message"],
+        "message": data["message"]
     }

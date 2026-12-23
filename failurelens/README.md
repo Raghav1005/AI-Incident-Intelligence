@@ -51,7 +51,7 @@ npm run package
 Install the generated package with:
 
 ```sh
-code --install-extension failurelens-0.2.0.vsix
+code --install-extension failurelens-0.2.1.vsix
 ```
 
 The package uses the local publisher ID `failurelens-local`. Publishing to the Marketplace requires the publisher's own account and ID.

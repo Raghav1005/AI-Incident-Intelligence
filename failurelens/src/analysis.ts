@@ -11,6 +11,31 @@ export interface DiffSummary {
   totalRemovedLines: number;
 }
 
+/** Collect path-specific string patches; Git's no-path overload returns Change[] instead. */
+export async function collectDiffForPaths(paths: string[], readDiff: (path: string) => Promise<string>): Promise<string> {
+  const uniquePaths = [...new Set(paths)];
+  const patches: string[] = [];
+  for (let start = 0; start < uniquePaths.length; start += 8) {
+    const batch = uniquePaths.slice(start, start + 8);
+    const results: unknown[] = await Promise.all(batch.map((path) => readDiff(path)));
+    results.forEach((result, index) => {
+      if (typeof result !== "string") {
+        throw new TypeError(`Git returned a non-string diff for '${batch[index]}'. FailureLens expected a path-specific patch.`);
+      }
+      if (result) patches.push(result);
+    });
+  }
+  return patches.join("\n");
+}
+
+export interface GitPatchRepository {
+  diffWith(ref: string, path: string): Promise<string>;
+}
+
+export function collectGitPatch(repository: GitPatchRepository, paths: string[]): Promise<string> {
+  return collectDiffForPaths(paths, (path) => repository.diffWith("HEAD", path));
+}
+
 /** Parse the file and line counts from a unified Git diff without executing it. */
 export function summarizeDiff(diff: string): DiffSummary {
   const byPath = new Map<string, ChangedFile>();

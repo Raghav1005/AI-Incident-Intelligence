@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
-import { isPythonPath, summarizeDiff, type ChangedFile } from "./analysis";
+import { collectGitPatch, isPythonPath, summarizeDiff, type ChangedFile } from "./analysis";
 import { callEngine, reportToText, toEngineChanges, validateReport, type InvestigationReport } from "./engineClient";
 import { runDockerExperiment } from "./experiment";
 
@@ -10,7 +10,8 @@ interface GitChange { uri: vscode.Uri; status: number; }
 interface GitRepository {
   rootUri: vscode.Uri;
   state: { indexChanges: GitChange[]; workingTreeChanges: GitChange[]; untrackedChanges: GitChange[] };
-  diffWithHEAD(path?: string): Promise<string>;
+  diffWith(ref: string): Promise<GitChange[]>;
+  diffWith(ref: string, path: string): Promise<string>;
 }
 interface GitExtension { getAPI(version: 1): { repositories: GitRepository[] }; }
 
@@ -315,19 +316,19 @@ async function findRepository(): Promise<GitRepository | undefined> {
 }
 
 async function collectChangedPythonFiles(repository: GitRepository): Promise<{ diff: string; files: ChangedFile[] }> {
-  const diff = await repository.diffWithHEAD();
+  const includeUntracked = vscode.workspace.getConfiguration("failurelens").get<boolean>("includeUntrackedPythonFiles", false);
+  const trackedItems = [
+    ...repository.state.indexChanges,
+    ...repository.state.workingTreeChanges,
+  ];
+  const relativeToRepository = (uri: vscode.Uri): string => path.relative(repository.rootUri.fsPath, uri.fsPath).replace(/\\/g, "/");
+  const trackedPythonPaths = [...new Set(trackedItems.map((change) => relativeToRepository(change.uri)).filter(isPythonPath))];
+  const diff = await collectGitPatch(repository, trackedPythonPaths);
   if (Buffer.byteLength(diff, "utf8") > 10 * 1024 * 1024) {
     throw new Error("The Git diff exceeds the 10 MB analysis limit. Narrow the staged or working changes and try again.");
   }
   const summary = summarizeDiff(diff);
-  const includeUntracked = vscode.workspace.getConfiguration("failurelens").get<boolean>("includeUntrackedPythonFiles", false);
-  const changedItems = [
-    ...repository.state.indexChanges,
-    ...repository.state.workingTreeChanges,
-    ...(includeUntracked ? repository.state.untrackedChanges.filter((change) => change.uri.fsPath.toLowerCase().endsWith(".py")) : []),
-  ];
-  const relativeToRepository = (uri: vscode.Uri): string => path.relative(repository.rootUri.fsPath, uri.fsPath).replace(/\\/g, "/");
-  const knownPaths = new Set(changedItems.map((change) => relativeToRepository(change.uri)));
+  const knownPaths = new Set(trackedPythonPaths);
   const modified = summary.files.filter((file) => isPythonPath(file.path) && knownPaths.has(file.path));
   const untracked: ChangedFile[] = includeUntracked
     ? repository.state.untrackedChanges.filter((item) => item.uri.fsPath.toLowerCase().endsWith(".py"))
